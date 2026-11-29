@@ -124,3 +124,55 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// =================================================================
+// 7. 장애 주입 훅 (AIOps 시나리오 F2-e) - 기본 빌드·운영 이미지에서 제외
+// =================================================================
+// src/fault 는 -PwithFault 빌드에만 앱에 들어간다. 기본 bootJar(latest·develop-* 이미지)에는 클래스가 없다.
+//   훅 포함 빌드: ./gradlew bootJar -PwithFault   (이미지 태그는 <sha>-fault 로만 쓴다)
+//   훅 테스트:   ./gradlew faultTest             (기존 test 와 분리, 훅만 띄우는 최소 앱 + H2)
+//   제외 확인:   ./gradlew verifyNoFaultInJar    (기본 jar 에 훅 클래스·프로필 설정이 없는지)
+def withFault = project.hasProperty('withFault')
+if (withFault) {
+    sourceSets.main.java.srcDir 'src/fault/java'
+    sourceSets.main.resources.srcDir 'src/fault/resources'
+}
+
+sourceSets {
+    faultTest {
+        java.srcDirs = ['src/fault/java', 'src/faultTest/java']
+        resources.srcDirs = ['src/fault/resources']
+    }
+}
+
+configurations {
+    faultTestImplementation.extendsFrom implementation, testImplementation
+    faultTestRuntimeOnly.extendsFrom runtimeOnly, testRuntimeOnly
+}
+
+tasks.register('faultTest', Test) {
+    description = 'F2-e 장애 주입 훅 테스트'
+    group = 'verification'
+    testClassesDirs = sourceSets.faultTest.output.classesDirs
+    classpath = sourceSets.faultTest.runtimeClasspath
+    useJUnitPlatform()
+}
+
+tasks.register('verifyNoFaultInJar') {
+    description = '기본 bootJar 에 장애 주입 훅이 없는지 확인'
+    group = 'verification'
+    dependsOn tasks.named('bootJar')
+    def jar = tasks.named('bootJar').flatMap { it.archiveFile }
+    def faultBuild = withFault
+    doLast {
+        if (faultBuild) {
+            throw new GradleException('verifyNoFaultInJar 는 -PwithFault 없이 실행한다')
+        }
+        def leaked = project.zipTree(jar.get().asFile).matching {
+            include '**/com/leafy/fault/**', '**/application-fault-injection.yaml'
+        }.files
+        if (!leaked.isEmpty()) {
+            throw new GradleException("기본 jar 에 장애 주입 훅이 들어 있다: ${leaked*.name}")
+        }
+    }
+}

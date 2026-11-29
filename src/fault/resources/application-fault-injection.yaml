@@ -1,0 +1,8 @@
+# 장애 주입 훅(F2-e) 전용 프로필 — -PwithFault 빌드에만 들어간다.
+# 켜는 법: SPRING_PROFILES_ACTIVE 에 fault-injection 을 더한다(예: dev,fault-injection).
+# faultpool 은 actuator 엔드포인트라 관리 포트(MANAGEMENT_SERVER_PORT, 기본 9090)에만 열린다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS:health,info,metrics,prometheus},faultpool

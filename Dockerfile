@@ -10,7 +10,10 @@ COPY build.gradle settings.gradle ./
 COPY src ./src
 
 # Gradle 빌드 실행 (테스트는 건너뛰고 빌드하여 속도 향상)
-RUN gradle bootJar -x test --no-daemon
+# GRADLE_ARGS 는 기본 비어 있다. 장애 주입 훅 포함 이미지(<sha>-fault 태그 전용)만
+#   docker build --build-arg GRADLE_ARGS=-PwithFault ... 로 만든다. latest·develop-* 에는 쓰지 않는다.
+ARG GRADLE_ARGS=""
+RUN gradle bootJar -x test --no-daemon ${GRADLE_ARGS}
 
 # 2. 실행 단계 (가벼운 Java 실행 환경만 포함)
 FROM amazoncorretto:17-alpine
