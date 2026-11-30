@@ -6,6 +6,7 @@
 #
 # 밖으로 여는 포트는 프론트(80) 하나이고, Tailscale IP 에만 연결한다.
 # 백엔드(8080)·모니터링(9090)·MinIO(9000/9001)는 도커 내부망에서만 닿는다.
+# 예외: AIOps Remediation 관리 API 용으로 백엔드를 이 PC 의 127.0.0.1:18080 에만 연다(README 의 Remediation 절).
 
 # 프로젝트 이름을 고정한다. 없으면 폴더 이름(deploy)이 붙어 볼륨이 deploy_minio_data 가 된다.
 # 이 이름이 바뀌면 새 빈 볼륨이 만들어져 도감 이미지 217장을 다시 받는다.
@@ -18,8 +19,9 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY}
+      # 관리자(root) 계정. minio-init 만 쓴다. 앱은 아래 앱 전용 서비스 계정(STORAGE_*)을 쓴다.
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER 를 .env 에 설정 (README 참고)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD 를 .env 에 설정 (8자 이상)}
     volumes:
       # 업로드 사진과 도감 이미지가 여기에 남는다. 이 볼륨을 지우면 사진이 사라진다.
       - minio_data:/data
@@ -32,13 +34,36 @@ services:
     # ports:
     #   - "127.0.0.1:9001:9001"
 
+  # 앱 전용 MinIO 계정을 준비하고 끝나는 1회 실행 컨테이너 (deploy/minio-init/init.sh).
+  # 버킷이 없을 때만 버킷·익명 읽기 정책을 만들고, non-root 사용자와 그 아래 서비스 계정을 만든다.
+  # 이미 있는 버킷 정책·서비스 계정 상태(on/off)는 건드리지 않는다. AIOps Remediation 의
+  # RESTRICT_BUCKET·DISABLE_KEY 를 재배포가 되돌리지 않게 하기 위해서다.
+  minio-init:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: leafy-minio-init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/minio-init/init.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER 를 .env 에 설정}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD 를 .env 에 설정}
+      MINIO_APP_USER: ${MINIO_APP_USER:?MINIO_APP_USER 를 .env 에 설정 (예 leafy-app)}
+      MINIO_APP_USER_PASSWORD: ${MINIO_APP_USER_PASSWORD:?MINIO_APP_USER_PASSWORD 를 .env 에 설정 (8자 이상)}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?STORAGE_ACCESS_KEY 를 .env 에 설정 (앱 서비스 계정 키, 3~20자)}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY 를 .env 에 설정 (8~40자)}
+      STORAGE_BUCKET: leafy
+    volumes:
+      - ./minio-init:/minio-init:ro
+
   backend:
     image: gicks/ai-ops-leafy-backend:${BACKEND_TAG:-latest}
     container_name: leafy-backend
     restart: unless-stopped
     depends_on:
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -64,11 +89,19 @@ services:
       # LOG_FORMAT: com.leafy.global.logging.LeafyJsonFormatter
 
       # --- 저장소 (MinIO) ---
+      # 앱 전용 서비스 계정(minio-init 이 만든다). 이 버킷의 목록·읽기·쓰기만 된다.
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_BUCKET: leafy
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
       STORAGE_PUBLIC_BASE_URL: /files
+      # 버킷·익명 정책은 minio-init 이 만든다. 앱 계정에는 정책 권한이 없다.
+      STORAGE_MANAGE_BUCKET: "false"
+
+      # --- AIOps Remediation 관리 API (/api/admin/remediation/**) ---
+      # 비어 있으면 관리 API 가 꺼진다. 값은 AIOps 의 app-api 설정 token_file 과 같아야 한다.
+      REMEDIATION_API_KEY: ${LEAFY_REMEDIATION_API_KEY:-}
+      REMEDIATION_TARGET: leafy-backend
 
       # --- 접속 주소 ---
       CORS_ALLOWED_ORIGINS: http://${TAILSCALE_IP}
@@ -79,14 +112,24 @@ services:
       NONGSARO_API_KEY: ${NONGSARO_API_KEY:-}
       AIR_PURIFIY_KEY: ${AIR_PURIFIY_KEY:-}
       OPEN_WEATHER_API_KEY: ${OPEN_WEATHER_API_KEY:-}
+    ports:
+      # Remediation 관리 API 를 Tailscale Serve(HTTPS)로 내보내기 위한 이 PC 전용 포트. 외부에 직접 열지 않는다.
+      - "127.0.0.1:18080:8080"
 
   frontend:
     image: gicks/ai-ops-leafy-frontend:${FRONTEND_TAG:-latest}
     container_name: leafy-frontend
     restart: unless-stopped
+    labels:
+      # AIOps Remediation nginx 조치 대상 표시. 실행기는 이 라벨과 아래 bind mount 를 확인한다.
+      io.leafy.remediation: workload
     depends_on:
       - backend
       - minio
+    volumes:
+      # Remediation 관리 include. 비어 있으면 첫 기동 때 기본 파일(표식 한 줄)이 생긴다.
+      # 내용은 AIOps Remediation 실행기만 고친다(손으로 고치지 말 것).
+      - ./remediation-edge:/etc/nginx/remediation
     environment:
       TZ: Asia/Seoul
       # nginx 앞의 신뢰 프록시(set_real_ip_from). 지금은 nginx 앞에 아무것도 없으므로 비워 둔다.

@@ -28,13 +28,16 @@ public class FileStorageService {
     private final S3Client s3;
     private final String bucket;
     private final String publicBaseUrl;
+    private final boolean manageBucket;
 
     public FileStorageService(
             S3Client storageClient,
             @Value("${app.storage.bucket}") String bucket,
-            @Value("${app.storage.public-base-url}") String publicBaseUrl) {
+            @Value("${app.storage.public-base-url}") String publicBaseUrl,
+            @Value("${app.storage.manage-bucket:true}") boolean manageBucket) {
         this.s3 = storageClient;
         this.bucket = bucket;
+        this.manageBucket = manageBucket;
         this.publicBaseUrl = publicBaseUrl.endsWith("/")
                 ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1)
                 : publicBaseUrl;
@@ -48,6 +51,11 @@ public class FileStorageService {
      */
     @PostConstruct
     void init() {
+        if (!manageBucket) {
+            // 버킷·정책은 운영자(minio-init)가 만든다. 앱 전용 계정에는 정책 권한이 없다.
+            log.info("[Storage] 버킷 관리를 하지 않음 (app.storage.manage-bucket=false) bucket={}", bucket);
+            return;
+        }
         try {
             if (!bucketExists()) {
                 s3.createBucket(CreateBucketRequest.builder().bucket(bucket).build());

@@ -4,6 +4,8 @@ import com.leafy.global.security.jwt.JwtAuthenticationFilter;
 import com.leafy.global.security.jwt.JwtTokenProvider;
 import com.leafy.global.security.oauth.CustomOAuth2UserService;
 import com.leafy.global.security.oauth.OAuth2AuthenticationSuccessHandler;
+import com.leafy.remediation.RemediationAccountGuard;
+import com.leafy.remediation.RemediationApiKeyFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +32,7 @@ import org.springframework.beans.factory.annotation.Value; // @Value import 추�
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final RemediationAccountGuard remediationAccountGuard;
     // 카카오 로그인용 빈. kakao 프로필(app.kakao.enabled=true)에서만 만들어진다.
     private final ObjectProvider<CustomOAuth2UserService> customOAuth2UserService; // Role을 부여하는 서비스
     private final ObjectProvider<OAuth2AuthenticationSuccessHandler> oAuth2AuthenticationSuccessHandler; // JWT 토큰 발행 핸들러
@@ -41,6 +44,10 @@ public class SecurityConfig {
 
     @Value("${app.cors-allowed-origins}")
     private List<String> corsAllowedOrigins;
+
+    // Remediation Controller 전용 서비스 키. 비어 있으면 /api/admin/remediation/** 가 꺼진다.
+    @Value("${app.remediation.api-key:}")
+    private String remediationApiKey;
 
     /**
      * Spring Security 필터 체인을 구성합니다.
@@ -69,6 +76,8 @@ public class SecurityConfig {
 
                 // 요청에 대한 인가를 설정합니다.
                 .authorizeHttpRequests(auth -> auth
+                        // Remediation 관리 API 는 서비스 키 주체만. 사용자 JWT(ADMIN 포함)는 들어올 수 없다.
+                        .requestMatchers("/api/admin/remediation/**").hasAuthority(RemediationApiKeyFilter.ROLE)
                         // (예시) 향후 관리자 페이지 경로를 여기에 추가할 수 있습니다.
                         // .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
@@ -105,7 +114,9 @@ public class SecurityConfig {
                 )
 
                 // JWT 인증 필터를 UsernamePasswordAuthenticationFilter 앞에 추가합니다.
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, remediationAccountGuard), UsernamePasswordAuthenticationFilter.class)
+                // JWT 필터 뒤에서 관리 API 경로의 인증을 서비스 키로 다시 정한다.
+                .addFilterAfter(new RemediationApiKeyFilter(remediationApiKey), JwtAuthenticationFilter.class);
 
         // 카카오 로그인은 비활성화 상태로 남겨둔다. kakao 프로필을 켰을 때만 구성한다.
         CustomOAuth2UserService oauthUserService = customOAuth2UserService.getIfAvailable();
