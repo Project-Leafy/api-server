@@ -8,6 +8,9 @@ build/
 ## 환경변수 ##
 .env
 
+## Remediation nginx 관리 include (런타임에 실행기가 고친다) ##
+deploy/remediation-edge/
+
 ### STS ###
 .apt_generated
 .classpath

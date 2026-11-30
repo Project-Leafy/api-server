@@ -44,6 +44,11 @@ public class AuthException extends RuntimeException {
         return new AuthException(HttpStatus.NOT_FOUND, "account_not_matched", "입력한 정보와 일치하는 계정이 없습니다.");
     }
 
+    /** Remediation 이 잠근 계정. 잠금이 끝나면 다시 로그인할 수 있다. */
+    public static AuthException accountLocked() {
+        return new AuthException(HttpStatus.FORBIDDEN, "account_locked", "계정이 일시적으로 잠겨 있습니다.");
+    }
+
     public static AuthException notLocalAccount() {
         return new AuthException(HttpStatus.BAD_REQUEST, "not_local_account", "아이디·비밀번호로 가입한 계정이 아닙니다.");
     }

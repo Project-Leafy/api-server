@@ -69,6 +69,14 @@ app:
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:/files}
     # 기동 시 저장소에 없는 도감 이미지를 농사로 원본에서 복구한다.
     restore-plant-images: ${RESTORE_PLANT_IMAGES:true}
+    # 기동 시 버킷 생성·익명 읽기 정책 설정. 앱이 버킷 권한이 없는 전용 계정을 쓰면 false 로 둔다
+    # (정책은 minio-init 이 root 로 건다. 앱이 매번 다시 걸면 Remediation 의 RESTRICT_BUCKET 이 되돌아간다).
+    manage-bucket: ${STORAGE_MANAGE_BUCKET:true}
+  remediation:
+    # Remediation Controller 전용 서비스 키(X-API-Key). 비어 있으면 /api/admin/remediation/** 가 꺼진다.
+    api-key: ${REMEDIATION_API_KEY:}
+    # 관리 API 응답의 target. Controller 관측 identity 의 target(컨테이너 이름)과 같아야 한다.
+    target: ${REMEDIATION_TARGET:leafy-backend}
 
 # 3. 서버 기본 설정
 server:

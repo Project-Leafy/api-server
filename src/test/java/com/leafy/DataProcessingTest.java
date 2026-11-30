@@ -3,7 +3,7 @@ package com.leafy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.leafy.global.storage.S3UploadService;
+import com.leafy.global.storage.FileStorageService;
 import com.leafy.plant.service.AirPurificationJsonExtractor;
 import com.leafy.plant.service.DataMergeService;
 import com.leafy.plant.service.LlmContentService; // 추가됨
@@ -30,7 +30,7 @@ import java.util.Map;
         AirPurificationJsonExtractor.class,
         DataMergeService.class,
         LlmContentService.class, // ✅ 서비스 등록
-        S3UploadService.class
+        FileStorageService.class
 })
 @TestPropertySource(properties = {
         // 🔑 OpenAI 키 (새로 발급받은 키 입력!)
@@ -54,7 +54,7 @@ class DataProcessingTest {
     @Autowired private DataMergeService mergeService;
     @Autowired private LlmContentService llmService;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private S3UploadService s3UploadService;
+    @Autowired private FileStorageService s3UploadService;
 
     // 2. 농사로 데이터 청소 (선택 사항)
     @Test
