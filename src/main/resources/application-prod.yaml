@@ -11,31 +11,14 @@ spring:
     password: ${DB_PASSWORD}
   jpa:
     hibernate:
-      ddl-auto: update # 운영 환경에서는 validate 또는 none 으로 변경하는 것을 권장합니다.
+      ddl-auto: validate # 스키마는 Flyway 가 만든다. 엔티티와 테이블이 다르면 기동 시 실패한다.
 
-  # --- OAuth2 Client 설정 ---
-  security:
-    oauth2:
-      client:
-        registration:
-          kakao:
-            client-id: ${KAKAO_REST_API_KEY}
-            client-secret: ${KAKAO_CLIENT_SECRET}
-            redirect-uri: https://leafy-pr.com/login/oauth2/code/kakao # 배포 환경 리다이렉트 URI
-            authorization-grant-type: authorization_code
-            client-authentication-method: client_secret_post
+  # 카카오 로그인 등록 정보는 application-kakao.yaml 로 옮겼다. (기본 비활성화)
 
 # --- 외부 API 설정 ---
 plant:
   id:
     api-key: ${PLANT_ID_API_KEY}
-
-cloudfront:
-  url: ${CLOUDFRONT_URL}
-
-aws:
-  s3:
-    bucket-name: ${S3_BUCKET_NAME}
 
 # [핵심] 프론트엔드 리다이렉트 주소 설정
 app:

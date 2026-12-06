@@ -2,7 +2,7 @@ package com.leafy.notification.scheduler;
 
 import com.leafy.notification.domain.Notification;
 import com.leafy.notification.repository.NotificationRepository;
-import com.leafy.notification.service.KakaoMessageService;
+import com.leafy.notification.service.MessageSender;
 import com.leafy.plant.domain.MyPlant;
 import com.leafy.schedule.domain.Schedule;
 import com.leafy.schedule.repository.ScheduleRepository;
@@ -29,7 +29,7 @@ import java.util.*;
 public class NotificationScheduler {
 
     private final ScheduleRepository scheduleRepository;
-    private final KakaoMessageService kakaoMessageService;
+    private final MessageSender messageSender;
     private final NotificationRepository notificationRepository;
     private final DiagnosisHistoryRepository diagnosisHistoryRepository;
     private final MyPlantRepository myPlantRepository;
@@ -59,17 +59,27 @@ public class NotificationScheduler {
             // 1. 날씨 확인 (사용자 위치 기반)
             boolean isRaining = false;
             if (user.getLatitude() != null && user.getLongitude() != null) {
-                isRaining = weatherService.willItRainToday(user.getLatitude(), user.getLongitude());
+                // [수정] 초단기 실황 API 호출로 변경
+                isRaining = weatherService.isRainingNow(user.getLatitude(), user.getLongitude());
             }
 
-            // 2. 스마트 메시지 생성 (날씨 + 일정 타입 고려)
+            // [수정] 2. 물주기 일정이고 비가 올 경우, 알림을 보내지 않고 일정을 하루 연기
+            if ("WATERING".equals(type) && isRaining) {
+                schedule.updateNextDueDate(today.plusDays(1));
+                log.info("[Scheduler] 물주기 일정 연기: User={}, Plant='{}'의 물주기 일정을 비로 인해 내일로 연기합니다.", user.getUserId(), plantNickname);
+                continue; // 다음 스케줄로 넘어감
+            }
+
+            // 3. (비가 오지 않거나, 물주기가 아닌 경우) 스마트 메시지 생성 및 발송
             String message = createSmartMessage(type, plantNickname, isRaining);
 
-            // 3. 발송
-            if (kakaoMessageService.sendSelfMessage(user, message)) {
+            if (messageSender.sendSelfMessage(user, message)) {
                 schedule.changeNotificationStatus("SENT");
-                saveNotificationHistory(user, schedule, message, type); // 오버로딩된 메서드 사용
+                saveNotificationHistory(user, schedule, message, type);
                 successCount++;
+                log.info("[Scheduler] 알림 발송 성공: User={}, Type={}, Plant='{}'", user.getUserId(), type, plantNickname);
+            } else {
+                log.error("[Scheduler] 알림 발송 실패: User={}, Type={}, Plant='{}'", user.getUserId(), type, plantNickname);
             }
         }
         log.info("[Scheduler] 알림 발송 완료. 성공: {}건", successCount);
@@ -188,7 +198,7 @@ public class NotificationScheduler {
         String messageBody = getRandomTipTemplate(plantName, diseaseName);
         String fullMessage = String.format("💊 [Leafy 닥터] 관리 팁 도착!\n\n%s", messageBody);
 
-        if (kakaoMessageService.sendSelfMessage(user, fullMessage)) {
+        if (messageSender.sendSelfMessage(user, fullMessage)) {
             history.updateStep(DiagnosisFeedbackStep.TIP_SENT); // 상태 변경
             saveNotificationHistory(user, history.getMyPlant(), fullMessage, "DIAGNOSIS_TIP");
         }
@@ -204,7 +214,7 @@ public class NotificationScheduler {
         String messageBody = getRandomCheckTemplate(plantName, diseaseName);
         String fullMessage = String.format("🔍 [Leafy 닥터] 상태 확인\n\n%s\n\n👇 아래 버튼을 눌러 상태를 기록해주세요!", messageBody);
 
-        if (kakaoMessageService.sendSelfMessage(user, fullMessage)) {
+        if (messageSender.sendSelfMessage(user, fullMessage)) {
             history.updateStep(DiagnosisFeedbackStep.CHECK_REQUESTED); // 상태 변경
             saveNotificationHistory(user, history.getMyPlant(), fullMessage, "DIAGNOSIS_CHECK");
         }
@@ -297,7 +307,7 @@ public class NotificationScheduler {
         String fullMessage = String.format("🎉 [Leafy 베프 알림]\n\n%s", messageBody);
 
         // 카톡 발송 및 저장
-        if (kakaoMessageService.sendSelfMessage(user, fullMessage)) {
+        if (messageSender.sendSelfMessage(user, fullMessage)) {
             // 알림 내역 저장 (Notification Type: LIFECYCLE_CARE)
             saveNotificationHistory(user, plant, fullMessage, "LIFECYCLE_CARE");
         }

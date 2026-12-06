@@ -19,16 +19,22 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.stream.Collectors;
 import com.leafy.global.security.oauth.CustomOAuth2User;
+import com.leafy.remediation.RemediationAccountGuard;
 
 @Slf4j
 @Component
 public class JwtTokenProvider {
 
-    private final SecretKey key;
+    /** 세션 epoch claim. Remediation 의 세션 회수(REVOKE_SESSION)가 이 값을 바꿔 기존 토큰을 무효화한다. */
+    public static final String SESSION_EPOCH_CLAIM = "sep";
 
-    public JwtTokenProvider(@Value("${jwt.secret}") String secretKey) {
+    private final SecretKey key;
+    private final RemediationAccountGuard accountGuard;
+
+    public JwtTokenProvider(@Value("${jwt.secret}") String secretKey, RemediationAccountGuard accountGuard) {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         this.key = Keys.hmacShaKeyFor(keyBytes);
+        this.accountGuard = accountGuard;
     }
 
     // 유저 정보를 가지고 AccessToken, RefreshToken 을 생성하는 메서드
@@ -48,12 +54,16 @@ public class JwtTokenProvider {
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.joining(","));
 
+        // 잠긴 계정이면 여기서 발급을 거부한다. 회수된 계정이면 현재 epoch 로 새 세션을 연다.
+        int sessionEpoch = accountGuard.onTokenIssued(email);
+
         long now = (new Date()).getTime();
         // Access Token 생성
         Date accessTokenExpiresIn = new Date(now + 86400000);
         String accessToken = Jwts.builder()
                 .setSubject(email)
                 .claim("auth", authorities)
+                .claim(SESSION_EPOCH_CLAIM, sessionEpoch)
                 .setExpiration(accessTokenExpiresIn)
                 .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
@@ -107,6 +117,12 @@ public class JwtTokenProvider {
             log.info("JWT claims string is empty.", e);
         }
         return false;
+    }
+
+    /** 토큰의 세션 epoch. claim 이 없는 기존 토큰은 0 이다. */
+    public int sessionEpoch(String accessToken) {
+        Object value = parseClaims(accessToken).get(SESSION_EPOCH_CLAIM);
+        return value instanceof Number number ? number.intValue() : 0;
     }
 
     private Claims parseClaims(String accessToken) {

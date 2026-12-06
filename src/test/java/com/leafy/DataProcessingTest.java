@@ -3,10 +3,11 @@ package com.leafy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.leafy.global.storage.S3UploadService;
+import com.leafy.global.storage.FileStorageService;
 import com.leafy.plant.service.AirPurificationJsonExtractor;
 import com.leafy.plant.service.DataMergeService;
 import com.leafy.plant.service.LlmContentService; // 추가됨
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,12 +26,14 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+/** 실제 외부 API 를 호출하고 결과 파일·저장소를 고쳐 쓰는 수동 스크립트. 기본 테스트에서 제외된다. */
+@Tag("data-pipeline")
 @SpringBootTest(classes = {
         DataProcessingTest.TestConfig.class,
         AirPurificationJsonExtractor.class,
         DataMergeService.class,
         LlmContentService.class, // ✅ 서비스 등록
-        S3UploadService.class
+        FileStorageService.class
 })
 @TestPropertySource(properties = {
         // 🔑 키는 환경 변수에서 읽습니다 (값을 코드에 넣지 마세요)
@@ -53,7 +56,7 @@ class DataProcessingTest {
     @Autowired private DataMergeService mergeService;
     @Autowired private LlmContentService llmService;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private S3UploadService s3UploadService;
+    @Autowired private FileStorageService s3UploadService;
 
     // 2. 농사로 데이터 청소 (선택 사항)
     @Test

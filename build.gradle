@@ -24,6 +24,9 @@ repositories {
     mavenCentral()
 }
 
+// Docker Engine 29 이상은 API 1.44 미만 클라이언트를 거부한다. 1.21.4 부터 새 API 버전을 쓴다.
+ext['testcontainers.version'] = '1.21.4'
+
 dependencies {
     // =================================================================
     // 1. 웹 & 유효성 검사 (Web Core)
@@ -33,6 +36,13 @@ dependencies {
 
     // 입력값 검증 (@NotNull, @Email 등 사용) - 이상한 데이터 방어
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // 앱 상태/메트릭 노출 (health, metrics) - 모니터링 수집용
+    // 공개 포트(8080)가 아닌 별도 관리 포트로 분리해 내부망에만 노출한다.
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Prometheus 스크레이프용 메트릭 포맷 (/actuator/prometheus)
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
 
     // =================================================================
@@ -68,8 +78,10 @@ dependencies {
     // =================================================================
     // 4. 인프라 & 외부 연동 (Infra & External)
     // =================================================================
-    // AWS S3 연동 (반려식물 사진 업로드 저장소)
-    implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:3.1.1'
+    // 이미지 저장소: 직접 띄운 MinIO (S3 호환 API)
+    // MinIO 전용 SDK 대신 S3 SDK 를 써서, 나중에 AWS S3 로 옮길 때 설정만 바꾸면 되게 한다.
+    implementation platform('software.amazon.awssdk:bom:2.31.1')
+    implementation 'software.amazon.awssdk:s3'
 
     // WebClient (비동기 HTTP 클라이언트)
     // - 추후 추천 알고리즘 서버나 공공데이터 포털 API 호출 시 사용
@@ -88,7 +100,7 @@ dependencies {
     // 5. 문서화 & 코드 유틸리티 (Docs & Utils)
     // =================================================================
     // Swagger UI (API 명세서 자동 생성) - 최신 스프링 부트 3.x 호환 버전
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
 
     // Lombok (반복 코드 제거) - 컴파일 시에만 관여하고 빠짐
     compileOnly 'org.projectlombok:lombok'
@@ -105,13 +117,37 @@ dependencies {
     runtimeOnly 'com.h2database:h2'
 
     // 테스트 코드 작성 및 실행 도구 (JUnit, Mockito 등)
+    // 스키마 마이그레이션 (src/main/resources/db/migration)
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test' // 시큐리티 관련 테스트
     testCompileOnly 'org.projectlombok:lombok'
     testAnnotationProcessor 'org.projectlombok:lombok'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher' // 테스트 실행 엔진
+
+    // 통합 테스트용 실제 PostgreSQL (Docker 필요) 과 외부 API 대역
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:postgresql'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // 외부 API 를 실제로 호출하고 파일·저장소를 고쳐 쓰는 데이터 수집 스크립트는 기본 테스트에서 뺀다.
+        excludeTags 'data-pipeline'
+    }
+}
+
+// 데이터 수집 스크립트 실행: ./gradlew dataPipeline --tests '<클래스>'  (실제 API 키와 네트워크 필요)
+tasks.register('dataPipeline', Test) {
+    description = '외부 API 로 식물 데이터를 수집·가공하는 수동 스크립트를 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'data-pipeline'
+    }
 }

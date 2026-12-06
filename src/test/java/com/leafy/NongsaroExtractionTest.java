@@ -1,7 +1,8 @@
 package com.leafy;
 
-import com.leafy.global.storage.S3UploadService;
+import com.leafy.global.storage.FileStorageService;
 import com.leafy.plant.service.NongsaroJsonExtractor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,10 +19,12 @@ import software.amazon.awssdk.services.s3.S3Client;
 import java.io.File;
 import java.io.FileInputStream;
 
+/** 실제 외부 API 를 호출하고 결과 파일·저장소를 고쳐 쓰는 수동 스크립트. 기본 테스트에서 제외된다. */
+@Tag("data-pipeline")
 @SpringBootTest(classes = {
         NongsaroExtractionTest.TestConfig.class, // 👇 수동 설정 (S3Client 직접 생성)
         NongsaroJsonExtractor.class,            // 테스트 대상
-        S3UploadService.class                   // 업로드 서비스
+        FileStorageService.class                   // 업로드 서비스
         // ⚠️ AWS AutoConfiguration 관련 클래스들을 모두 제거했습니다. (충돌 방지)
 })
 @TestPropertySource(properties = {
@@ -45,7 +48,7 @@ class NongsaroExtractionTest {
     private NongsaroJsonExtractor extractor;
 
     @Autowired // S3 업로더 주입
-    private S3UploadService s3UploadService;
+    private FileStorageService s3UploadService;
 
     @Test
     void runManualExtraction() {
@@ -72,7 +75,7 @@ class NongsaroExtractionTest {
             System.out.println(">>> 📤 JSON 파일 S3 업로드 시작...");
 
             try (FileInputStream inputStream = new FileInputStream(file)) {
-                // S3UploadService 재활용 ("nongsaro" 폴더에 업로드)
+                // FileStorageService 재활용 ("nongsaro" 폴더에 업로드)
                 String s3Url = s3UploadService.upload(
                         inputStream,
                         file.getName(),

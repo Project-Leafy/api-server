@@ -15,6 +15,13 @@ spring:
       mode: always      # 항상 실행 (ON CONFLICT 덕분에 안전함)
       encoding: UTF-8   # 한글 깨짐 방지
 
+  # 스키마는 Flyway 가 관리한다 (db/migration). Hibernate 는 검증만 한다.
+  # 이미 테이블이 있는 기존 DB(ddl-auto=update 로 만든 DB)는 V1 기준선으로 표시만 하고 넘어간다.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
   # 파일 업로드 설정
   servlet:
     multipart:
@@ -31,10 +38,12 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver # 드라이버 클래스 이름은 공통
   jpa:
-    show-sql: true
+    # SQL 을 stdout 에 직접 찍지 않는다. show-sql 은 로거를 거치지 않아
+    # JSON 로그 모드에서도 JSON 이 아닌 줄이 섞인다.
+    # SQL 이 필요하면 logging.level.org.hibernate.SQL 을 DEBUG 로 켠다(로거 경유).
+    show-sql: false
     properties:
       hibernate:
-        format-sql: true
         default-batch-fetch-size: 100
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     open-in-view: false
@@ -50,12 +59,31 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
 
-  cloud:
-    aws:
-      region:
-        static: ap-northeast-2
-      stack:
-        auto: false
+# --- 업로드 파일 저장소 (MinIO, S3 호환) ---
+# 브라우저는 파일을 nginx 의 /files/ 경로로 받고, nginx 가 MinIO 로 넘긴다.
+# 그래서 public-base-url 은 접속 주소와 무관한 상대 경로(/files)다.
+app:
+  logging:
+    # 백엔드 바로 앞 신뢰 프록시(CIDR, 쉼표 구분). 비우면 기존 동작(전달 헤더를 무조건 믿음).
+    # 도커 게이트웨이(.1)는 넣지 말 것. Docker Desktop 에서는 모든 외부 요청이 게이트웨이에서 온다.
+    trusted-proxies: ${TRUSTED_PROXIES:}
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    region: ${STORAGE_REGION:us-east-1}
+    bucket: ${STORAGE_BUCKET:leafy}
+    access-key: ${STORAGE_ACCESS_KEY:minioadmin}
+    secret-key: ${STORAGE_SECRET_KEY:minioadmin}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:/files}
+    # 기동 시 저장소에 없는 도감 이미지를 농사로 원본에서 복구한다.
+    restore-plant-images: ${RESTORE_PLANT_IMAGES:true}
+    # 기동 시 버킷 생성·익명 읽기 정책 설정. 앱이 버킷 권한이 없는 전용 계정을 쓰면 false 로 둔다
+    # (정책은 minio-init 이 root 로 건다. 앱이 매번 다시 걸면 Remediation 의 RESTRICT_BUCKET 이 되돌아간다).
+    manage-bucket: ${STORAGE_MANAGE_BUCKET:true}
+  remediation:
+    # Remediation Controller 전용 서비스 키(X-API-Key). 비어 있으면 /api/admin/remediation/** 가 꺼진다.
+    api-key: ${REMEDIATION_API_KEY:}
+    # 관리 API 응답의 target. Controller 관측 identity 의 target(컨테이너 이름)과 같아야 한다.
+    target: ${REMEDIATION_TARGET:leafy-backend}
 
 # 3. 서버 기본 설정
 server:
@@ -85,7 +113,7 @@ plant:
     base-url: https://plant.id/api/v3 # API 기본 URL은 공통
 kma:
   api:
-    url: http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst # 기상청 API URL
+    url: http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst # 기상청 API URL
 nongsaro: # Nongsaro API 설정 추가
   api:
     base-url: http://api.nongsaro.go.kr/service/garden/gardenList
@@ -100,3 +128,36 @@ kakao: # Kakao API 설정 추가
 logging:
   level:
     com.leafy: DEBUG
+    ACCESS: INFO
+    # SQL 로그. 기본은 꺼 둔다. 볼 때만 DEBUG 로 (환경변수 LOGGING_LEVEL_ORG_HIBERNATE_SQL=DEBUG)
+    org.hibernate.SQL: WARN
+
+  # --- 로그 포맷 ---
+  # 비워두면 기존 텍스트 포맷, json 으로 바꾸면 한 줄 JSON으로 출력된다.
+  # 수집 계층(fluentd)이 아직 텍스트를 파싱하고 있으므로, 양쪽 전환 시점을 맞추기 위해
+  # 환경변수 LOG_FORMAT 하나로 켜고 끌 수 있게 했다.
+  #   텍스트: (설정 없음, 기본값)
+  #   JSON  : LOG_FORMAT=com.leafy.global.logging.LeafyJsonFormatter
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
+
+  # 텍스트 포맷일 때의 타임스탬프. ISO8601 + offset 으로 통일한다.
+  pattern:
+    dateformat: yyyy-MM-dd'T'HH:mm:ss.SSSXXX
+
+# --- 모니터링 (Actuator) ---
+# 공개 포트(8080)에 붙이면 설정값·환경변수 이름 같은 민감한 정보가
+# 사용자 트래픽과 같은 문으로 나간다. 별도 관리 포트로 분리해 내부망에만 노출한다.
+# 이 포트는 컨테이너 밖(호스트)으로 publish 하지 않아야 한다.
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        # 필요한 것만 연다. env/configprops 등은 민감해 기본적으로 닫아 둔다.
+        include: ${MANAGEMENT_ENDPOINTS:health,info,metrics,prometheus}
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_HEALTH_DETAILS:when-authorized}
