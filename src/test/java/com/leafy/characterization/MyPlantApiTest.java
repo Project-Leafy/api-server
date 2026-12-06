@@ -133,16 +133,35 @@ class MyPlantApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_일정을_만든_식물은_알림_FK에_막혀_삭제되지_않는다() throws Exception {
+    void 일정과_등록_알림이_있는_식물도_삭제되고_알림_기록은_남는다() throws Exception {
         String token = signUpAndLogin();
         long id = registerPlant(token, "몬순이");
         call(auth(post("/api/v1/schedules"), token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plant_id\":" + id + ",\"schedule_type\":\"WATERING\",\"next_due_date\":\"2026-12-10\",\"frequency_days\":7}"), 200);
 
-        call(auth(delete("/api/v1/my-plants/" + id), token), 500);
+        call(auth(delete("/api/v1/my-plants/" + id), token), 204);
 
-        assertThat(call(auth(get("/api/v1/my-plants"), token), 200)).hasSize(1);
+        assertThat(call(auth(get("/api/v1/my-plants"), token), 200)).isEmpty();
+        assertThat(call(auth(get("/api/v1/schedules"), token), 200)).isEmpty();
+        JsonNode inbox = call(auth(get("/api/v1/notifications"), token), 200);
+        assertThat(inbox).hasSize(1);
+        assertThat(inbox.get(0).get("plant_id").isNull()).isTrue();
+        assertThat(inbox.get(0).get("message").asText()).contains("몬순이");
+    }
+
+    @Test
+    void 일지가_있는_식물도_삭제된다() throws Exception {
+        String token = signUpAndLogin();
+        long id = registerPlant(token, "몬순이");
+        call(auth(post("/api/v1/plants/" + id + "/journal"), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"record_date\":\"2026-12-01\",\"photo_url\":\"/files/j.jpg\",\"watered\":true,"
+                        + "\"fertilized\":false,\"pruned\":false,\"repotted\":false}"), 201);
+
+        call(auth(delete("/api/v1/my-plants/" + id), token), 204);
+
+        assertThat(call(auth(get("/api/v1/journal/feed"), token), 200)).isEmpty();
     }
 
     @Test

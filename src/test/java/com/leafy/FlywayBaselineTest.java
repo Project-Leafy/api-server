@@ -26,7 +26,7 @@ class FlywayBaselineTest {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Test
-    void 테이블은_있고_이력은_없는_기존_DB는_V1을_실행하지_않고_기준선으로_표시만_한다() throws Exception {
+    void 테이블은_있고_이력은_없는_기존_DB는_V1을_건너뛰고_이후_마이그레이션만_적용한다() throws Exception {
         DriverManagerDataSource dataSource =
                 new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -43,9 +43,18 @@ class FlywayBaselineTest {
                 .load()
                 .migrate();
 
-        assertThat(result.migrationsExecuted).isZero();
+        // V1 은 기준선으로 표시만 하고, 그 뒤 마이그레이션(V2~)만 실행한다.
         assertThat(jdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class))
                 .isEqualTo("BASELINE");
+        assertThat(result.migrations).extracting(m -> m.version).doesNotContain("1");
         assertThat(jdbc.queryForObject("select count(*) from users", Integer.class)).isEqualTo(1);
+
+        // V2: 알림의 식물·일정·일지·진단 FK 가 ON DELETE SET NULL 로 바뀌었다 (confdeltype 'n')
+        assertThat(jdbc.queryForList("""
+                select a.attname from pg_constraint c
+                join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+                where c.conrelid = 'notification'::regclass and c.contype = 'f' and c.confdeltype = 'n'
+                """, String.class))
+                .containsExactlyInAnyOrder("plant_id", "related_schedule_id", "related_record_id", "related_diagnosis_id");
     }
 }

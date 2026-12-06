@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
@@ -77,6 +78,19 @@ class PlantIdApiTest extends IntegrationTestSupport {
         assertThat(diagnosis.toString()).contains("잎마름병");
         assertThat(call(auth(get("/api/v1/my-plants/" + plantId + "/status"), token), 200).asText()).isEqualTo("SICK");
         assertThat(call(auth(get("/api/v1/diagnosis/plants/" + plantId), token), 200)).hasSize(1);
+    }
+
+    @Test
+    void 진단_기록이_있는_식물도_삭제된다() throws Exception {
+        plantIdReturns(IDENTIFICATION.formatted("x"), HEALTH);
+        String token = signUpAndLogin();
+        long plantId = registerPlant(token, "몬순이");
+        call(auth(multipart("/api/v1/diagnosis").file(IMAGE)
+                .param("myPlantId", String.valueOf(plantId)), token), 200);
+
+        call(auth(delete("/api/v1/my-plants/" + plantId), token), 204);
+
+        assertThat(call(auth(get("/api/v1/my-plants"), token), 200)).isEmpty();
     }
 
     @Test

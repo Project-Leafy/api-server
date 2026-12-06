@@ -47,14 +47,15 @@ class ScheduleAndNotificationApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_등록_알림이_달린_일정은_FK에_막혀_삭제되지_않는다() throws Exception {
+    void 일정을_삭제해도_등록_알림_기록은_남는다() throws Exception {
         String token = signUpAndLogin();
         addWatering(token, registerPlant(token, "몬순이"));
         long scheduleId = call(auth(get("/api/v1/schedules"), token), 200).get(0).get("scheduleId").asLong();
 
-        call(auth(delete("/api/v1/schedules/" + scheduleId), token), 500);
+        call(auth(delete("/api/v1/schedules/" + scheduleId), token), 204);
 
-        assertThat(call(auth(get("/api/v1/schedules"), token), 200)).hasSize(1);
+        assertThat(call(auth(get("/api/v1/schedules"), token), 200)).isEmpty();
+        assertThat(call(auth(get("/api/v1/notifications"), token), 200)).hasSize(1);
     }
 
     @Test
