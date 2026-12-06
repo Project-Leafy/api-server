@@ -1,5 +1,6 @@
 package com.leafy.journal.controller;
 
+import jakarta.validation.Valid;
 import com.leafy.global.exception.EntityNotFoundException;
 import com.leafy.journal.dto.CreateGrowthRecordRequest;
 import com.leafy.journal.dto.GrowthRecordResponse;
@@ -39,7 +40,7 @@ public class GrowthRecordController {
     @PostMapping("/plants/{plantId}/journal")
     public ResponseEntity<GrowthRecordResponse> createGrowthRecord(
             @PathVariable Long plantId,
-            @RequestBody CreateGrowthRecordRequest request,
+            @Valid @RequestBody CreateGrowthRecordRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
 
         User user = getAuthenticatedUser(userDetails);
