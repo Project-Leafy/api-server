@@ -1,5 +1,7 @@
 package com.leafy.plant.service;
 
+import com.leafy.global.exception.InvalidRequestException;
+import com.leafy.global.exception.ForbiddenException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leafy.diagnosis.domain.DiagnosisHistory;
 import com.leafy.diagnosis.repository.DiagnosisHistoryRepository;
@@ -93,15 +95,19 @@ public class MyPlantService {
                 .orElseThrow(() -> new EntityNotFoundException("Plant not found with id: " + plantId));
 
         if (!myPlant.getUser().getUserId().equals(user.getUserId())) {
-            throw new IllegalArgumentException("User does not own this plant.");
+            throw new ForbiddenException("본인 식물만 삭제할 수 있습니다.");
         }
 
         myPlantRepository.delete(myPlant);
     }
 
-    public PlantDetailResponseDto getMyPlantDetail(Long plantId) {
+    public PlantDetailResponseDto getMyPlantDetail(Long plantId, User user) {
         MyPlant myPlant = myPlantRepository.findById(plantId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 식물을 찾을 수 없습니다. ID: " + plantId));
+
+        if (!myPlant.getUser().getUserId().equals(user.getUserId())) {
+            throw new ForbiddenException("본인 식물만 조회할 수 있습니다.");
+        }
 
         Optional<DiagnosisHistory> latestHistory = diagnosisHistoryRepository
                 .findTopByMyPlantOrderByDiagnosisDatetimeDesc(myPlant);
@@ -135,11 +141,11 @@ public class MyPlantService {
                 .orElseThrow(() -> new EntityNotFoundException("식물을 찾을 수 없습니다. ID: " + myPlantId));
 
         if (!myPlant.getUser().getUserId().equals(user.getUserId())) {
-            throw new IllegalArgumentException("권한이 없습니다. 본인 식물만 상태를 변경할 수 있습니다.");
+            throw new ForbiddenException("권한이 없습니다. 본인 식물만 상태를 변경할 수 있습니다.");
         }
 
         if (newStatus == PlantStatus.SICK) {
-            throw new IllegalArgumentException("식물의 상태를 SICK으로 직접 변경할 수 없습니다. 진단 서비스를 이용해주세요.");
+            throw new InvalidRequestException("식물의 상태를 SICK으로 직접 변경할 수 없습니다. 진단 서비스를 이용해주세요.");
         }
         
         myPlant.updateStatus(newStatus);
@@ -152,7 +158,7 @@ public class MyPlantService {
                 .orElseThrow(() -> new EntityNotFoundException("식물을 찾을 수 없습니다. ID: " + myPlantId));
 
         if (!myPlant.getUser().getUserId().equals(user.getUserId())) {
-            throw new IllegalArgumentException("권한이 없습니다. 본인 식물만 상태를 조회할 수 있습니다.");
+            throw new ForbiddenException("권한이 없습니다. 본인 식물만 상태를 조회할 수 있습니다.");
         }
         return myPlant.getStatus();
     }
