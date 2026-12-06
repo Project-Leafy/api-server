@@ -15,6 +15,13 @@ spring:
       mode: always      # 항상 실행 (ON CONFLICT 덕분에 안전함)
       encoding: UTF-8   # 한글 깨짐 방지
 
+  # 스키마는 Flyway 가 관리한다 (db/migration). Hibernate 는 검증만 한다.
+  # 이미 테이블이 있는 기존 DB(ddl-auto=update 로 만든 DB)는 V1 기준선으로 표시만 하고 넘어간다.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
   # 파일 업로드 설정
   servlet:
     multipart:
