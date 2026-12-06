@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "OPEN_WEATHER_API_KEY=test",
 })
 @AutoConfigureMockMvc
-@Import(PostgresTestContainer.class)
+@Import({PostgresTestContainer.class, Fixtures.class})
 public abstract class IntegrationTestSupport {
 
     public static final String UPLOADED_URL = "/files/test/uploaded.jpg";
@@ -84,6 +84,9 @@ public abstract class IntegrationTestSupport {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    @Autowired
+    protected Fixtures fixtures;
 
     @MockitoBean
     protected FileStorageService fileStorageService;
@@ -138,5 +141,27 @@ public abstract class IntegrationTestSupport {
 
     protected JsonNode readTree(String body) throws Exception {
         return objectMapper.readTree(body);
+    }
+
+    /** 요청을 보내고 상태 코드를 확인한 뒤 응답 본문을 JSON 으로 돌려준다. */
+    protected JsonNode call(MockHttpServletRequestBuilder request, int expectedStatus) throws Exception {
+        String body = mockMvc.perform(request)
+                .andExpect(status().is(expectedStatus))
+                .andReturn().getResponse().getContentAsString();
+        return body.isEmpty() ? objectMapper.nullNode() : readTree(body);
+    }
+
+    /** 내 식물을 하나 등록하고 my_plant_id 를 돌려준다. */
+    protected long registerPlant(String token, String nickname) throws Exception {
+        long speciesId = fixtures.monstera().getSpeciesId();
+        JsonNode created = call(auth(post("/api/v1/my-plants"), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of(
+                        "species_id", speciesId,
+                        "nickname", nickname,
+                        "image_url", "/files/plants/a.jpg",
+                        "adoption_date", "2026-11-01",
+                        "identification_result", "[]"))), 201);
+        return created.get("my_plant_id").asLong();
     }
 }

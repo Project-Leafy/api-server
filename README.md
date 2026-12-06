@@ -119,6 +119,18 @@ createdb leafy_dev            # UTF-8 데이터베이스
 
 ---
 
+## 🧪 테스트
+
+```bash
+./gradlew test          # Docker 필요 (PostgreSQL 16 컨테이너를 띄운다)
+```
+
+- `characterization/`: 리팩토링 전 API의 **현재 동작**을 고정한 테스트입니다. `현재_버그_`로 시작하는 테스트는 고쳐야 할 동작을 기록한 것이라, 그 동작을 고치는 PR에서 기대값을 함께 바꿉니다.
+- 외부 의존은 대역으로 바꿉니다. 파일 저장소는 Mockito, Plant.id는 MockWebServer를 씁니다.
+- 외부 API를 실제로 호출하는 데이터 수집 스크립트는 기본 테스트에서 빠져 있습니다. 필요할 때만 `./gradlew dataPipeline --tests '<클래스>'`로 실행합니다.
+
+---
+
 ## 🤝 협업 규칙
 
 - **브랜치:** `main`(배포) ← 기능 브랜치(`feat/…`, `fix/…`)에서 PR, 1명 이상 승인 후 병합
