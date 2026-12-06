@@ -94,11 +94,30 @@ class PlantIdApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_남의_식물_진단은_403이_아니라_500() throws Exception {
+    void 남의_식물_진단은_403() throws Exception {
         plantIdReturns(IDENTIFICATION.formatted("x"), HEALTH);
         long othersPlant = registerPlant(signUpAndLogin(), "남의 식물");
 
         call(auth(multipart("/api/v1/diagnosis").file(IMAGE)
-                .param("myPlantId", String.valueOf(othersPlant)), signUpAndLogin()), 500);
+                .param("myPlantId", String.valueOf(othersPlant)), signUpAndLogin()), 403);
+    }
+
+    @Test
+    void 남의_식물_진단_기록은_목록도_상세도_403() throws Exception {
+        plantIdReturns(IDENTIFICATION.formatted("x"), HEALTH);
+        String owner = signUpAndLogin();
+        long plantId = registerPlant(owner, "몬순이");
+        JsonNode diagnosis = call(auth(multipart("/api/v1/diagnosis").file(IMAGE)
+                .param("myPlantId", String.valueOf(plantId)), owner), 200);
+        String me = signUpAndLogin();
+
+        call(auth(get("/api/v1/diagnosis/plants/" + plantId), me), 403);
+        call(auth(get("/api/v1/diagnosis/" + diagnosis.get("diagnosis_id").asLong()), me), 403);
+        call(auth(get("/api/v1/diagnosis/" + diagnosis.get("diagnosis_id").asLong()), owner), 200);
+    }
+
+    @Test
+    void 없는_식물_진단은_404() throws Exception {
+        call(auth(multipart("/api/v1/diagnosis").file(IMAGE).param("myPlantId", "99999999"), signUpAndLogin()), 404);
     }
 }

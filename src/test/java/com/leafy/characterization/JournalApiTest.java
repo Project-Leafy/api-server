@@ -72,12 +72,29 @@ class JournalApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_사진_없는_일지는_400이_아니라_500() throws Exception {
+    void 사진_없는_일지도_저장된다() throws Exception {
         String token = signUpAndLogin();
         long plantId = registerPlant(token, "몬순이");
 
-        call(auth(post("/api/v1/plants/" + plantId + "/journal"), token)
+        // 앱은 사진을 고르지 않으면 photo_url 을 null 로 보낸다.
+        JsonNode created = call(auth(post("/api/v1/plants/" + plantId + "/journal"), token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"record_date\":\"2026-12-01\",\"memo\":\"사진 없음\",\"watered\":true}"), 500);
+                .content("{\"record_date\":\"2026-12-01\",\"photo_url\":null,\"memo\":\"사진 없음\",\"watered\":true}"), 201);
+
+        assertThat(created.get("photo_url").isNull()).isTrue();
+        assertThat(created.get("memo").asText()).isEqualTo("사진 없음");
+    }
+
+    @Test
+    void 날짜_없는_일지는_400() throws Exception {
+        String token = signUpAndLogin();
+        long plantId = registerPlant(token, "몬순이");
+
+        JsonNode body = call(auth(post("/api/v1/plants/" + plantId + "/journal"), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"photo_url\":\"/files/j.jpg\",\"memo\":\"날짜 없음\"}"), 400);
+
+        assertThat(body.get("reason").asText()).isEqualTo("validation_failed");
+        assertThat(body.get("message").asText()).contains("record");
     }
 }

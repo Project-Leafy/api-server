@@ -56,5 +56,11 @@ class FlywayBaselineTest {
                 where c.conrelid = 'notification'::regclass and c.contype = 'f' and c.confdeltype = 'n'
                 """, String.class))
                 .containsExactlyInAnyOrder("plant_id", "related_schedule_id", "related_record_id", "related_diagnosis_id");
+
+        // V3: 일지 사진이 선택 항목이 됐다.
+        assertThat(jdbc.queryForObject("""
+                select is_nullable from information_schema.columns
+                where table_name = 'growth_record' and column_name = 'photo_url'
+                """, String.class)).isEqualTo("YES");
     }
 }

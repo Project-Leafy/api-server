@@ -59,6 +59,22 @@ class ScheduleAndNotificationApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 남의_식물에_일정을_만들거나_남의_일정을_지우면_403() throws Exception {
+        String owner = signUpAndLogin();
+        long plantId = registerPlant(owner, "몬순이");
+        addWatering(owner, plantId);
+        long scheduleId = call(auth(get("/api/v1/schedules"), owner), 200).get(0).get("scheduleId").asLong();
+        String me = signUpAndLogin();
+
+        call(auth(post("/api/v1/schedules"), me)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plant_id\":" + plantId + ",\"schedule_type\":\"REPOTTING\","
+                        + "\"next_due_date\":\"2026-12-10\",\"frequency_days\":365}"), 403);
+        call(auth(delete("/api/v1/schedules/" + scheduleId), me), 403);
+        call(auth(delete("/api/v1/schedules/99999999"), me), 404);
+    }
+
+    @Test
     void 초기_일정_설정() throws Exception {
         String token = signUpAndLogin();
         long plantId = registerPlant(token, "몬순이");

@@ -65,10 +65,12 @@ class MyPlantApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_남의_식물_상세도_조회된다() throws Exception {
+    void 남의_식물_상세는_403() throws Exception {
         long othersPlant = registerPlant(signUpAndLogin(), "남의 식물");
 
-        call(auth(get("/api/v1/my-plants/" + othersPlant), signUpAndLogin()), 200);
+        JsonNode body = call(auth(get("/api/v1/my-plants/" + othersPlant), signUpAndLogin()), 403);
+
+        assertThat(body.get("reason").asText()).isEqualTo("forbidden");
     }
 
     @Test
@@ -107,12 +109,25 @@ class MyPlantApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_SICK으로_직접_바꾸면_400이_아니라_500() throws Exception {
+    void SICK으로_직접_바꾸면_400() throws Exception {
         String token = signUpAndLogin();
         long id = registerPlant(token, "몬순이");
 
-        call(auth(patch("/api/v1/my-plants/" + id + "/status"), token)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SICK\"}"), 500);
+        JsonNode body = call(auth(patch("/api/v1/my-plants/" + id + "/status"), token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SICK\"}"), 400);
+
+        assertThat(body.get("reason").asText()).isEqualTo("invalid_request");
+        assertThat(call(auth(get("/api/v1/my-plants/" + id + "/status"), token), 200).asText()).isEqualTo("HEALTHY");
+    }
+
+    @Test
+    void 남의_식물_상태_변경과_조회는_403() throws Exception {
+        long othersPlant = registerPlant(signUpAndLogin(), "남의 식물");
+        String me = signUpAndLogin();
+
+        call(auth(patch("/api/v1/my-plants/" + othersPlant + "/status"), me)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"WITHERED\"}"), 403);
+        call(auth(get("/api/v1/my-plants/" + othersPlant + "/status"), me), 403);
     }
 
     @Test
@@ -126,10 +141,13 @@ class MyPlantApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 현재_버그_남의_식물_삭제는_403이_아니라_500() throws Exception {
-        long othersPlant = registerPlant(signUpAndLogin(), "남의 식물");
+    void 남의_식물_삭제는_403이고_식물은_남는다() throws Exception {
+        String owner = signUpAndLogin();
+        long othersPlant = registerPlant(owner, "남의 식물");
 
-        call(auth(delete("/api/v1/my-plants/" + othersPlant), signUpAndLogin()), 500);
+        call(auth(delete("/api/v1/my-plants/" + othersPlant), signUpAndLogin()), 403);
+
+        assertThat(call(auth(get("/api/v1/my-plants"), owner), 200)).hasSize(1);
     }
 
     @Test

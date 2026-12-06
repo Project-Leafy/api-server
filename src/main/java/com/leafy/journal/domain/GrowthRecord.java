@@ -34,7 +34,7 @@ public class GrowthRecord extends BaseTimeEntity {
     @Column(name = "record_date", nullable = false)
     private LocalDate recordDate;
 
-    @Column(name = "photo_url", nullable = false, length = 2048)
+    @Column(name = "photo_url", length = 2048)
     private String photoUrl;
 
     @Column(columnDefinition = "TEXT")
