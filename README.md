@@ -1,150 +1,125 @@
-# api-server
-# 🌿 Leafy - Backend (Spring Boot)
+<div align="center">
 
-> 반려식물 성장 관리 및 AI 진단/추천 서비스 'Leafy'의 백엔드 레포지토리입니다.
+<img src="https://raw.githubusercontent.com/Project-Leafy/.github/main/assets/logo.svg" alt="Leafy 로고" width="96">
 
-## 1. 📜 프로젝트 개요
+# Leafy API Server
 
-'Leafy'는 식물 입문자들이 겪는 식별의 어려움과 관리의 막막함을 AI 기술로 해결하는 모바일 앱입니다.사용자는 사진 한 장으로 식물을 식별하고, AI 진단을 받으며, 개인화된 성장 일지를 바탕으로 스마트한 관리 알림을 받아 식물과 함께 성장하는 즐거움을 경험할 수 있습니다.
+</div>
 
----
+> **사진 한 장으로 식물을 알아보고, AI로 진단하고, 때맞춰 챙겨 주는 반려식물 케어 서비스 _Leafy_ 의 백엔드**입니다.
 
-## 2. 🏗️ 시스템 아키텍처 (System Architecture)
+![Java](https://img.shields.io/badge/Java_17-007396?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS_EC2·RDS·S3-232F3E?logo=amazonaws&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
-<img width="1047" height="689" alt="image" src="https://github.com/user-attachments/assets/2d44e5af-b3dc-4660-a736-0f783f5fe265" />
-<img width="731" height="514" alt="image" src="https://github.com/user-attachments/assets/28b4afa4-1832-42f4-bcb7-68ad79b767ee" />
-
-### 아키텍처 흐름
-1.  **CI/CD**: 개발자가 `main` 또는 `develop` 브랜치에 Push/Merge하면, **GitHub Actions**가 이를 감지하여 코드를 빌드, 테스트, 도커라이징한 후 **AWS ECR**(Container Registry)에 푸시하고 EC2에 배포합니다.
-2.  **사용자 요청**: 사용자의 요청은 **Route 53**(DNS)를 통해 VPC의 **Internet Gateway**로 진입합니다.
-3.  **트래픽 제어**: **Nginx**(Reverse Proxy)가 Public Subnet의 EC2 인스턴스에서 가장 먼저 요청을 받아, 로드 밸런싱 및 SSL 처리 후 내부 Spring Boot 애플리케이션으로 트래픽을 전달합니다.
-4.  **애플리케이션 로직**: **Spring Boot**(Docker) 애플리케이션이 비즈니스 로직을 처리합니다.
-5.  **데이터 및 보안**:
-    **AWS RDS (PostgreSQL)**: Private Subnet에 위치하며, EC2 인스턴스만 접근할 수 있습니다.
-    **Amazon S3**: 사용자가 업로드하는 모든 이미지(성장일지, 진단 사진 등)를 저장합니다.
-    **AWS Secrets Manager**: DB 접속 정보, Plant.id API 키, 카카오 API 키 등 모든 민감 정보를 안전하게 저장하며, Spring Boot 앱은 IAM Role을 통해 이 정보들을 런타임에 주입받습니다.
+| 저장소 | 역할 |
+| :-- | :-- |
+| **api-server** (여기) | REST API, AI·외부 API 연동, 알림 스케줄러, 추천 배치 |
+| [frontend](https://github.com/Project-Leafy/frontend) | 모바일 웹 화면 (HTML/CSS/Vanilla JS) |
 
 ---
 
-## 3. 💻 기술 스택 (Tech Stack)
+## ✨ 이 서버가 하는 일
 
-| 구분 | 기술 | 비고 |
-| :--- | :--- | :--- |
-| **Framework** | Spring Boot 3.x | |
-| **Language** | Java 17 | |
-| **Database** | PostgreSQL | |
-| **ORM** | Spring Data JPA | |
-| **Container** | Docker | Nginx, Spring Boot |
-| **Reverse Proxy** | Nginx | |
-| **API Docs** | Swagger (SpringDoc) | |
-| **CI/CD** | GitHub Actions | |
-| **Cloud (AWS)** | EC2, RDS, S3, Route 53 | |
-| | VPC, Secrets Manager | |
+| 기능 | 설명 | 핵심 API |
+| :-- | :-- | :-- |
+| 📷 **AI 식물 식별** | 사진을 [Plant.id](https://plant.id)로 보내 종을 식별하고, 내 식물 등록에 필요한 정보를 돌려줍니다. 사전에 없는 종은 설명을 생성해 저장합니다. | `POST /api/v1/plants/identify` |
+| 🩺 **AI 건강 진단** | 잎 사진을 Plant.id 건강 진단에 보내 병해충을 판별하고 병명·확률·처방을 기록합니다. 진단 후 D+2 관리 팁, D+5 상태 확인 알림을 보냅니다. | `POST /api/v1/diagnosis` |
+| 🪴 **내 식물 관리** | 반려식물 등록·수정·삭제, 상태(건강/아픔/시듦) 관리, 관리 팁·적정 온습도 조회 | `/api/v1/my-plants` |
+| 📔 **성장 일지** | 식물별 사진 일지 작성, 전체 식물 일지 피드 | `/api/v1/plants/{id}/journal`, `/api/v1/journal/feed` |
+| 📅 **관리 일정** | 물주기·분갈이·비료 일정 등록과 조회 | `/api/v1/schedules` |
+| 🔔 **스마트 알림** (카카오톡) | 매일 08시 오늘의 관리 알림 (기상청 단기예보로 비 오는 날은 문구 조정), 09시 진단 후속 케어, 10시 입양 기념일(D+1 … D+730) 알림 | 스케줄러 |
+| 🌱 **맞춤 식물 추천** | 설문(빛·경험·반려동물 등)에 사용자 기록 분석을 더해 식물 253종 중 상위 10개를 추천합니다. 반려동물이 있으면 독성 식물을 제외합니다. | `POST /api/v1/recommendations` |
+| 🔐 **카카오 로그인** | OAuth2 로그인 후 JWT 발급 | `GET /login/kakao` |
+
+> 전체 API는 서버 실행 후 Swagger UI(`/swagger-ui.html`)에서 확인할 수 있습니다.
 
 ---
 
-## 4. 🚀 로컬 개발 환경 설정 (Getting Started)
+## 🏗️ 아키텍처
 
-### 1. 레포지토리 클론
+```mermaid
+flowchart LR
+    U["📱 사용자<br/>(모바일 웹)"] --> N["Nginx<br/>정적 파일 + /api 프록시"]
+    N --> S["Spring Boot<br/>api-server"]
+    S --> DB[("PostgreSQL<br/>AWS RDS")]
+    S --> S3[("AWS S3<br/>이미지 · 식물 데이터")]
+    S -->|식별·진단| P["Plant.id API"]
+    S -->|로그인·알림| K["Kakao OAuth / 메시지"]
+    S -->|날씨| W["기상청 단기예보"]
+    S -->|식물 원천 데이터| G["농사로 · 공기정화식물 API"]
+```
+
+<details>
+<summary>AWS 인프라 구성도 보기</summary>
+
+<img width="1047" alt="AWS 인프라 구성도" src="https://github.com/user-attachments/assets/2d44e5af-b3dc-4660-a736-0f783f5fe265" />
+<img width="731" alt="배포 흐름" src="https://github.com/user-attachments/assets/28b4afa4-1832-42f4-bcb7-68ad79b767ee" />
+
+</details>
+
+**배포:** `main`에 push하면 GitHub Actions가 bootJar 빌드 → Docker Hub 푸시 → EC2에서 컨테이너를 교체합니다 ([`deploy.yml`](.github/workflows/deploy.yml)).
+
+### 백그라운드 작업
+
+| 시각 (KST) | 작업 | 위치 |
+| :-- | :-- | :-- |
+| 03:00 | 사용자 물주기 패턴·성공/실패 식물 특성 분석 → 추천 가중치 갱신 | `recommendation/scheduler/AnalysisScheduler` |
+| 08:00 | 오늘 일정(물주기·분갈이·비료) 알림, 날씨 반영 | `notification/scheduler/NotificationScheduler` |
+| 09:00 | 진단 후속 케어 (D+2 팁, D+5 상태 확인) | 〃 |
+| 10:00 | 입양 기념일 알림 | 〃 |
+
+---
+
+## 📁 코드 구조
+
+도메인별 패키지(`controller / service / repository / domain / dto`)로 나뉩니다.
+
+```
+src/main/java/com/leafy
+├── plant/            # 식물 식별, 내 식물, 식물 사전 데이터(농사로 배치 + GPT 보강, 캐시)
+├── diagnosis/        # AI 건강 진단과 진단 이력
+├── journal/          # 성장 일지
+├── schedule/         # 관리 일정
+├── notification/     # 카카오 메시지, 기상청 날씨, 알림 스케줄러
+├── recommendation/   # 맞춤 추천 점수 계산, 사용자 패턴 분석 배치
+├── user/             # 사용자 정보, 위치
+└── global/           # 보안(OAuth2·JWT), S3 업로드, Swagger, 공통 설정
+```
+
+---
+
+## 🚀 로컬 실행
+
+**준비물:** JDK 17, PostgreSQL
+
 ```bash
-git clone [YOUR_REPO_URL]
-cd backend-repo
+git clone https://github.com/Project-Leafy/api-server.git
+cd api-server
+createdb leafy_dev            # UTF-8 데이터베이스
+# 프로젝트 루트에 아래 변수로 .env 파일을 만든 뒤
+./gradlew bootRun             # 기본 프로필: dev
 ```
-### 2. 로컬 PostgreSQL 데이터베이스 설정
-postgresql을 설치하고 실행합니다.
 
-leafy_dev 이름의 데이터베이스를 생성합니다. (UTF-8 인코딩)
+`.env`에 필요한 변수 (값은 팀 노션 참고, 저장소에 커밋하지 않습니다):
 
-## 3. .env 파일 생성 (로컬 환경 변수)
-프로젝트 루트 디렉토리(.gitignore와 같은 위치)에 .env 파일을 새로 생성합니다.(노션에서 내용 복사) 이 파일은 로컬 PC에서만 사용됩니다.
+| 변수 | 용도 |
+| :-- | :-- |
+| `DB_USERNAME_DEV`, `DB_PASSWORD_DEV` | 로컬 PostgreSQL 계정 |
+| `JWT_SECRET_KEY_DEV` | JWT 서명 키 |
+| `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET` | 카카오 로그인·메시지 |
+| `PLANT_ID_API_KEY` | Plant.id 식별·진단 |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `S3_BUCKET_NAME` | 이미지 업로드 |
+| `NONGSARO_API_KEY`, `AIR_PURIFIY_KEY`, `OPENAI_API_KEY` | 식물 원천 데이터 수집·설명 보강 (관리자 배치, 데이터 테스트) |
 
-```Bash
+실행 후 👉 http://localhost:8080/swagger-ui.html
 
-# .env (로컬 개발용 비밀 키)
-DB_URL=jdbc:postgresql://localhost:5432/leafy_dev
-DB_USERNAME=[로컬_DB_사용자명]
-DB_PASSWORD=[로컬_DB_비밀번호]
-PLANT_ID_KEY=[Plant.id API 키]
-KAKAO_API_KEY=[카카오 API 키]
-JWT_SECRET_KEY=[로컬 테스트용 JWT 시크릿 키]
-4. application-local.yml 설정 (환경 변수 참조)
-src/main/resources/ 경로의 application-local.yml 파일이 .env 파일의 값을 참조하도록 수정합니다.
-```
-```YAML
+---
 
-# src/main/resources/application-local.yml
-spring:
-  # --- 1. 로컬 DB 설정 ---
-  # .env 파일의 값을 ${...}로 참조합니다.
-  datasource:
-    driver-class-name: org.postgresql.Driver
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+## 🤝 협업 규칙
 
-  # --- 2. JPA 설정 ---
-  jpa:
-    hibernate:
-      ddl-auto: create # (주의: 초기 개발 시 'create', 이후 'validate' 또는 'none')
-    properties:
-      hibernate:
-        format_sql: true
-        show_sql: true
-    open-in-view: false
-
-  # --- 3. 로컬용 비밀 키 설정 ---
-  # (AWS Secrets Manager 대신 .env 파일의 값을 사용)
-secrets:
-  plant-id-key: ${PLANT_ID_KEY}
-  kakao-api-key: ${KAKAO_API_KEY}
-  jwt-secret-key: ${JWT_SECRET_KEY}
-```
-## 5. 애플리케이션 실행
-```Bash
-
-./gradlew bootRun
-```
-gradlew가 실행되면서 gradle-dotenv 플러그인이 .env 파일을 읽어 application-local.yml에 정의된 변수들을 자동으로 주입해 줍니다.
-
-## 4. 애플리케이션 실행
-```Bash
-
-./gradlew bootRun
-```
-## 5. 📖 API 문서 (Swagger)
-로컬 환경: http://localhost:8080/swagger-ui.html
-
-개발 서버: [개발 서버 배포 후 Swagger URL 삽입]
-
-## 6. 🤝 협업 규칙 (Git Flow & Commit)
-### 1. 브랜치 전략 (Git Flow)
-main: 릴리즈(배포)용 브랜치.
-
-develop: 개발의 중심이 되는 브랜치. (PR의 Target 브랜치)
-
-feat/기능명 or 이름: 기능 개발을 위한 브랜치. (예: feature/login)
-
-hotfix/이슈명: 긴급 버그 수정 브랜치.
-
-### 2. 커밋 메시지 (Commit Convention)
-feat: 새로운 기능 추가
-
-fix: 버그 수정
-
-docs: 문서 수정 (README.md 등)
-
-style: 코드 스타일 수정 (포맷팅, 세미콜론 등)
-
-refactor: 코드 리팩토링
-
-test: 테스트 코드 추가/수정
-
-chore: 빌드 설정, 의존성 추가 등 기타 작업
-
-
-예시: git commit -m "feat: 카카오 소셜 로그인 API 구현" 
-
-### 3. Pull Request (PR) 및 코드 리뷰
-기능 개발(feature/*)이 완료되면, develop 브랜치로 **Pull Request(PR)**를 생성합니다.
-
-팀원 최소 1명 이상의 **Approve(승인)**를 받아야만 develop 브랜치로 병합(Merge)할 수 있습니다.
+- **브랜치:** `main`(배포) ← 기능 브랜치(`feat/…`, `fix/…`)에서 PR, 1명 이상 승인 후 병합
+- **커밋:** `feat` · `fix` · `docs` · `style` · `refactor` · `test` · `chore` 접두사 사용 (예: `feat: 카카오 소셜 로그인 API 구현`)
