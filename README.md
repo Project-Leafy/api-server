@@ -1,4 +1,10 @@
-# 🌿 Leafy API Server
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Project-Leafy/.github/main/assets/logo.svg" alt="Leafy 로고" width="96">
+
+# Leafy API Server
+
+</div>
 
 > **사진 한 장으로 식물을 알아보고, AI로 진단하고, 때맞춰 챙겨 주는 반려식물 케어 서비스 _Leafy_ 의 백엔드**입니다.
 
