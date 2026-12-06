@@ -10,6 +10,8 @@ import com.leafy.schedule.domain.Schedule;
 import com.leafy.user.domain.User;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -33,6 +35,7 @@ public class Notification extends BaseTimeEntity {
     private User user;
 
     // 3. 관련 식물 (N:1) - 선택 (시스템 공지 등은 null)
+    @OnDelete(action = OnDeleteAction.SET_NULL) // 대상이 지워져도 알림 기록은 남긴다 (V2)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "plant_id") // nullable = true (default)
     private MyPlant myPlant;
@@ -49,14 +52,17 @@ public class Notification extends BaseTimeEntity {
 
     // --- 4. 알림 근거 데이터 추적 (N:1) - 모두 선택적 ---
 
+    @OnDelete(action = OnDeleteAction.SET_NULL) // 대상이 지워져도 알림 기록은 남긴다 (V2)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "related_schedule_id")
     private Schedule relatedSchedule; // 'schedule_id'가 아닌 객체 참조
 
+    @OnDelete(action = OnDeleteAction.SET_NULL) // 대상이 지워져도 알림 기록은 남긴다 (V2)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "related_record_id")
     private GrowthRecord relatedRecord;
 
+    @OnDelete(action = OnDeleteAction.SET_NULL) // 대상이 지워져도 알림 기록은 남긴다 (V2)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "related_diagnosis_id")
     private DiagnosisHistory relatedDiagnosis;

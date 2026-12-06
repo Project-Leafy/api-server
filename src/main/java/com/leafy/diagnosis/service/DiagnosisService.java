@@ -1,5 +1,7 @@
 package com.leafy.diagnosis.service;
 
+import com.leafy.global.exception.EntityNotFoundException;
+import com.leafy.global.exception.ForbiddenException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leafy.diagnosis.domain.DiagnosisHistory;
@@ -66,13 +68,13 @@ public class DiagnosisService {
         // 1. 사용자 및 식물 소유권 검증
         String principalName = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByEmail(principalName)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
         MyPlant myPlant = myPlantRepository.findById(myPlantId)
-                .orElseThrow(() -> new RuntimeException("Plant not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Plant not found"));
 
         if (!myPlant.getUser().getUserId().equals(currentUser.getUserId())) {
-            throw new RuntimeException("Not authorized access to this plant");
+            throw new ForbiddenException("본인 식물만 진단할 수 있습니다.");
         }
 
         // 2. S3 업로드
@@ -195,7 +197,8 @@ public class DiagnosisService {
     @Transactional(readOnly = true)
     public List<DiagnosisResponseDto> findAllByMyPlantId(Long myPlantId) {
         MyPlant myPlant = myPlantRepository.findById(myPlantId)
-                .orElseThrow(() -> new RuntimeException("MyPlant not found"));
+                .orElseThrow(() -> new EntityNotFoundException("MyPlant not found"));
+        requireOwner(myPlant);
 
         return diagnosisHistoryRepository.findAllByMyPlantOrderByDiagnosisDatetimeDesc(myPlant)
                 .stream()
@@ -209,7 +212,18 @@ public class DiagnosisService {
     @Transactional(readOnly = true)
     public DiagnosisResponseDto findById(Long diagnosisId) {
         DiagnosisHistory history = diagnosisHistoryRepository.findById(diagnosisId)
-                .orElseThrow(() -> new RuntimeException("History not found"));
+                .orElseThrow(() -> new EntityNotFoundException("History not found"));
+        requireOwner(history.getMyPlant());
         return DiagnosisResponseDto.from(history);
+    }
+
+    /** 진단 기록은 식물 주인만 볼 수 있다. */
+    private void requireOwner(MyPlant myPlant) {
+        String principalName = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByEmail(principalName)
+                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+        if (!myPlant.getUser().getUserId().equals(currentUser.getUserId())) {
+            throw new ForbiddenException("본인 식물의 진단 기록만 볼 수 있습니다.");
+        }
     }
 }
