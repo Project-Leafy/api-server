@@ -38,7 +38,7 @@ cloud:
   aws:
     credentials:
       access-key: ${AWS_ACCESS_KEY}
-      secret-key: ${FN+4lU3NvsN3PK9vk5xOL0/wm7dQkKO9sFPO1j5h}
+      secret-key: ${AWS_SECRET_KEY}
 
 
 aws:

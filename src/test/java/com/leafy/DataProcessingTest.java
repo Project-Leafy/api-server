@@ -33,14 +33,13 @@ import java.util.Map;
         S3UploadService.class
 })
 @TestPropertySource(properties = {
-        // 🔑 OpenAI 키 (새로 발급받은 키 입력!)
-        "openai.api-key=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",
+        // 🔑 키는 환경 변수에서 읽습니다 (값을 코드에 넣지 마세요)
+        "openai.api-key=${OPENAI_API_KEY:}",
 
-        // 기존 키들 (그대로 유지)
-        "purify.api-key=s0DiY85rrsnrj8jGwlsOEFuv5S/p0B0VPFIcxEFe17sWopBJW6BmDVtC7qsuODVGEhhOf3KGViLI5rPXLjy3xg==",
-        "nongsaro.api-key=20251201XVUF79GLHPG8GYQHYNQBTA",
-        "aws.s3.access-key=AKIA3BSVG2QAVDHVWAHC",
-        "aws.s3.secret-key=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",
+        "purify.api-key=${AIR_PURIFIY_KEY:}",
+        "nongsaro.api-key=${NONGSARO_API_KEY:}",
+        "aws.s3.access-key=${AWS_ACCESS_KEY:}",
+        "aws.s3.secret-key=${AWS_SECRET_KEY:}",
         "aws.s3.bucket-name=leafy-storage-unique-123",
         "cloudfront.url=[https://d2ahszyk1cjzyt.cloudfront.net](https://d2ahszyk1cjzyt.cloudfront.net)",
 

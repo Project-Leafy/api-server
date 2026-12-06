@@ -26,11 +26,11 @@ import java.io.FileInputStream;
 })
 @TestPropertySource(properties = {
         // ==========================================
-        // 🔑 [필수] 발급받은 키 값을 여기에 붙여넣으세요
+        // 🔑 키는 환경 변수에서 읽습니다 (값을 코드에 넣지 마세요)
         // ==========================================
-        "nongsaro.api-key=20251201XVUF79GLHPG8GYQHYNQBTA",
-        "aws.s3.access-key=AKIA3BSVG2QAVDHVWAHC", // 변수명 주의
-        "aws.s3.secret-key=RdS9VldRu6kfBT6RHtkW3mM5dko5HeRrhzDClPUT", // 변수명 주의
+        "nongsaro.api-key=${NONGSARO_API_KEY:}",
+        "aws.s3.access-key=${AWS_ACCESS_KEY:}", // 변수명 주의
+        "aws.s3.secret-key=${AWS_SECRET_KEY:}", // 변수명 주의
         "aws.s3.bucket-name=leafy-storage-unique-123",
         "cloudfront.url=https://d2ahszyk1cjzyt.cloudfront.net",
 

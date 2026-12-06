@@ -106,8 +106,8 @@ createdb leafy_dev            # UTF-8 데이터베이스
 | `JWT_SECRET_KEY_DEV` | JWT 서명 키 |
 | `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET` | 카카오 로그인·메시지 |
 | `PLANT_ID_API_KEY` | Plant.id 식별·진단 |
-| `AWS_ACCESS_KEY`, `S3_BUCKET_NAME` | 이미지 업로드 |
-| `NONGSARO_API_KEY`, `AIR_PURIFIY_KEY` | 식물 원천 데이터 수집 (관리자 배치) |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `S3_BUCKET_NAME` | 이미지 업로드 |
+| `NONGSARO_API_KEY`, `AIR_PURIFIY_KEY`, `OPENAI_API_KEY` | 식물 원천 데이터 수집·설명 보강 (관리자 배치, 데이터 테스트) |
 
 실행 후 👉 http://localhost:8080/swagger-ui.html
 
