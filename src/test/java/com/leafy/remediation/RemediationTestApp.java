@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,6 +29,10 @@ import java.time.ZoneOffset;
  * Remediation 관리 API 와 실제 보안 필터 체인·업로드 handler 만 띄우는 최소 앱 (H2).
  * 외부 API·스케줄러·전체 엔티티를 띄우지 않는다.
  */
+/**
+ * 전체 앱 통합 테스트의 컴포넌트 스캔에 섞여 들어가지 않도록 전용 프로필에서만 켠다.
+ */
+@Profile(RemediationTestApp.PROFILE)
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @EnableJpaAuditing
@@ -38,12 +43,15 @@ import java.time.ZoneOffset;
         RemediationTestApp.ProbeController.class})
 public class RemediationTestApp {
 
+    public static final String PROFILE = "remediation-test-app";
+
     @Bean
     MutableClock clock() {
         return new MutableClock(Instant.parse("2026-11-30T00:00:00Z"));
     }
 
     /** 인증이 필요한 일반 API 대역. 토큰이 받아들여지는지 확인한다. */
+    @Profile(PROFILE)
     @RestController
     static class ProbeController {
         @GetMapping("/api/v1/probe/me")

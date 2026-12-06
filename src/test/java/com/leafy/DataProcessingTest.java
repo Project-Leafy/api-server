@@ -7,6 +7,7 @@ import com.leafy.global.storage.FileStorageService;
 import com.leafy.plant.service.AirPurificationJsonExtractor;
 import com.leafy.plant.service.DataMergeService;
 import com.leafy.plant.service.LlmContentService; // 추가됨
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+/** 실제 외부 API 를 호출하고 결과 파일·저장소를 고쳐 쓰는 수동 스크립트. 기본 테스트에서 제외된다. */
+@Tag("data-pipeline")
 @SpringBootTest(classes = {
         DataProcessingTest.TestConfig.class,
         AirPurificationJsonExtractor.class,

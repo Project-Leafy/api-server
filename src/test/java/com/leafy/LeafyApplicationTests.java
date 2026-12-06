@@ -1,14 +1,12 @@
 package com.leafy;
 
+import com.leafy.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class LeafyApplicationTests {
+/** 앱 전체가 PostgreSQL 위에서 뜨는지 확인한다. */
+class LeafyApplicationTests extends IntegrationTestSupport {
 
     @Test
     void contextLoads() {
-        // 애플리케이션 컨텍스트가 잘 로드되는지 확인하는 기본 테스트
     }
-
 }

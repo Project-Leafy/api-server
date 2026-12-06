@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.leafy.global.storage.FileStorageService;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 서비스 키가 없으면 관리 API 가 꺼져 있다(어떤 키로도 열리지 않는다). */
+@ActiveProfiles({"dev", RemediationTestApp.PROFILE})
 @SpringBootTest(classes = RemediationTestApp.class, properties = {
         "spring.datasource.url=jdbc:h2:mem:remediation_disabled;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",

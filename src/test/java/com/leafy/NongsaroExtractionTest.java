@@ -2,6 +2,7 @@ package com.leafy;
 
 import com.leafy.global.storage.FileStorageService;
 import com.leafy.plant.service.NongsaroJsonExtractor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import java.io.File;
 import java.io.FileInputStream;
 
+/** 실제 외부 API 를 호출하고 결과 파일·저장소를 고쳐 쓰는 수동 스크립트. 기본 테스트에서 제외된다. */
+@Tag("data-pipeline")
 @SpringBootTest(classes = {
         NongsaroExtractionTest.TestConfig.class, // 👇 수동 설정 (S3Client 직접 생성)
         NongsaroJsonExtractor.class,            // 테스트 대상

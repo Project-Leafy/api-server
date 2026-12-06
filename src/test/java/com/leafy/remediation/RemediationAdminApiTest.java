@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 관리 API 를 실제 Spring Security 필터 체인·JPA(H2)·업로드 handler 로 검사한다.
  * 응답 JSON 의 경로·타입은 graduation-project 의 Controller 계약(app_api.py readback)과 같아야 한다.
  */
+@ActiveProfiles({"dev", RemediationTestApp.PROFILE})
 @SpringBootTest(classes = RemediationTestApp.class, properties = {
         "spring.datasource.url=jdbc:h2:mem:remediation;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
