@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Project-Leafy/.github/main/assets/logo.svg" alt="Leafy 로고" width="96">
+<img src="https://raw.githubusercontent.com/Project-Leafy/.github/main/assets/banner.svg" alt="Leafy 배너" width="100%">
 
 # Leafy API Server
 
