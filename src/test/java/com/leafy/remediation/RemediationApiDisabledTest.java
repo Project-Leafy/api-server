@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.password=",
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false", // H2 최소 앱: V1 은 PostgreSQL 용이다
         "spring.sql.init.mode=never",
         "jwt.secret=dGVzdC1zZWNyZXQta2V5LWZvci1yZW1lZGlhdGlvbi10ZXN0cy0zMmJ5dGVz",
         "app.remediation.api-key=",

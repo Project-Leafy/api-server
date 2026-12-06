@@ -80,9 +80,11 @@ public class MyPlantController {
 
     @Operation(summary = "반려식물 상세 조회", description = "특정 반려식물의 상세 정보(관리 팁, 적정 온도 등 포함)를 조회합니다.")
     @GetMapping("/{plantId}")
-    public ResponseEntity<PlantDetailResponseDto> getMyPlantDetail(@PathVariable Long plantId) {
-        // 81 라인의 변수 선언부도 변경해야 한다 이다.
-        PlantDetailResponseDto response = myPlantService.getMyPlantDetail(plantId);
+    public ResponseEntity<PlantDetailResponseDto> getMyPlantDetail(
+            @PathVariable Long plantId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User user = getAuthenticatedUser(userDetails);
+        PlantDetailResponseDto response = myPlantService.getMyPlantDetail(plantId, user);
         return ResponseEntity.ok(response);
     }
 

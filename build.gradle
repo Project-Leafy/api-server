@@ -117,6 +117,10 @@ dependencies {
     runtimeOnly 'com.h2database:h2'
 
     // 테스트 코드 작성 및 실행 도구 (JUnit, Mockito 등)
+    // 스키마 마이그레이션 (src/main/resources/db/migration)
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test' // 시큐리티 관련 테스트
     testCompileOnly 'org.projectlombok:lombok'

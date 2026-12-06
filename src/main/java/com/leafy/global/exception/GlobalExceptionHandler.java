@@ -73,6 +73,18 @@ public class GlobalExceptionHandler {
         return blocked(request, HttpStatus.NOT_FOUND, "not_found", e.getMessage());
     }
 
+    /** 남의 자원에 접근 */
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> handleForbidden(ForbiddenException e, HttpServletRequest request) {
+        return blocked(request, HttpStatus.FORBIDDEN, "forbidden", e.getMessage());
+    }
+
+    /** 업무 규칙 위반 */
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidRequest(InvalidRequestException e, HttpServletRequest request) {
+        return blocked(request, HttpStatus.BAD_REQUEST, "invalid_request", e.getMessage());
+    }
+
     /** 인증 기능의 거부 (중복 가입, 로그인 실패, 계정 불일치 등) */
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<Map<String, Object>> handleAuth(AuthException e, HttpServletRequest request) {

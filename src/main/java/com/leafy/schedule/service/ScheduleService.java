@@ -1,5 +1,6 @@
 package com.leafy.schedule.service;
 
+import com.leafy.global.exception.ForbiddenException;
 import com.leafy.global.exception.EntityNotFoundException;
 import com.leafy.global.type.WaterFrequency;
 import com.leafy.notification.domain.Notification;
@@ -52,10 +53,10 @@ public class ScheduleService {
     public Long addSchedule(ScheduleRequest request) {
         User currentUser = getCurrentUser();
         MyPlant myPlant = myPlantRepository.findById(request.getPlantId())
-                .orElseThrow(() -> new IllegalArgumentException("식물을 찾을 수 없습니다. ID: " + request.getPlantId()));
+                .orElseThrow(() -> new EntityNotFoundException("식물을 찾을 수 없습니다. ID: " + request.getPlantId()));
 
         if (!myPlant.getUser().getUserId().equals(currentUser.getUserId())) {
-            throw new IllegalArgumentException("본인의 식물에만 일정을 추가할 수 있습니다.");
+            throw new ForbiddenException("본인의 식물에만 일정을 추가할 수 있습니다.");
         }
 
         Schedule schedule = Schedule.builder()
@@ -161,10 +162,10 @@ public class ScheduleService {
     public void deleteSchedule(Long scheduleId) {
         User currentUser = getCurrentUser();
         Schedule schedule = scheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> new IllegalArgumentException("일정을 찾을 수 없습니다."));
+                .orElseThrow(() -> new EntityNotFoundException("일정을 찾을 수 없습니다."));
 
         if (!schedule.getMyPlant().getUser().getUserId().equals(currentUser.getUserId())) {
-            throw new IllegalArgumentException("삭제 권한이 없습니다.");
+            throw new ForbiddenException("삭제 권한이 없습니다.");
         }
         scheduleRepository.delete(schedule);
     }
